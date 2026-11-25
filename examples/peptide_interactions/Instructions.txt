@@ -1,0 +1,4 @@
+To run any of the examples in this directory (minimize or mximize)
+first you have to install modular Evo-MD as described in the README.md.
+Other libraries are also needed:
+-

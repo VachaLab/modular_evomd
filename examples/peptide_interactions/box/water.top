@@ -1,0 +1,13 @@
+#include "martini2.2/martini_v2.2.itp"
+#include "martini2.2/martini_v2.0_ions.itp"
+
+
+
+[ system ]
+; name
+System in water
+
+[ molecules ]
+; name  number
+W           1768
+WF               190
