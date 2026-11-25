@@ -717,29 +717,9 @@ def write_ndx(atoms: list, pep1_indices: set, pep2_indices: set, name: str) -> N
 
     logger.info(f"Written: {name}.ndx")
 
-
 # =============================================================================
-# EvoMD interface functions
+# Functions for calculator_method()
 # =============================================================================
-
-def constructor_method(sequence) -> None:
-    """
-    EvoMD constructor: build the dimer starting configuration.
-    Writes system.pdb, system.top, and system.ndx in the current directory.
-    """
-    seq = str(sequence)
-    logger.info(f"constructor_method called for sequence: {seq}")
-    try:
-        build_dimer_system(
-            sequence=seq,
-            separation=DIMER_SEPARATION,
-            water_tolerance=WATER_REMOVAL_TOLERANCE,
-            output_name='system',
-        )
-    except Exception as e:
-        logger.error(f"constructor_method failed: {e}")
-        raise
-
 
 def _run_gmx(cmd: list, log_file: str) -> bool:
     """
@@ -765,6 +745,103 @@ def _log_step(step_name: str, success: bool) -> None:
     with open(SIMULATION_LOG, 'a') as fh:
         fh.write(f"{step_name}  {status}\n")
     logger.info(f"Step {step_name}: {status}")
+
+# =============================================================================
+# Functions for analyzer_method()
+# =============================================================================
+
+def _read_xvg(xvg_file: str) -> tuple:
+    """
+    Parse a GROMACS .xvg file and return (time_array, data_array).
+
+    *data_array* has shape (n_frames, n_columns) where columns correspond
+    to the data columns in the file (excluding the time column).
+    Lines starting with '#' or '@' are skipped.
+    """
+    times = []
+    data  = []
+    with open(xvg_file, 'r') as fh:
+        for line in fh:
+            line = line.strip()
+            if not line or line[0] in ('#', '@'):
+                continue
+            cols = line.split()
+            times.append(float(cols[0]))
+            data.append([float(v) for v in cols[1:]])
+    return np.array(times), np.array(data)
+
+
+def _extract_energy(edr_file: str, groups: str, output_xvg: str) -> float:
+    """
+    Call 'gmx_mpi energy' to extract LJ-SR and Coul-SR for the given
+    interaction *groups* string (passed via stdin, e.g. 'LJ-SR:Pep1-Pep2
+Coul-SR:Pep1-Pep2
+0
+').
+
+    Reads the resulting .xvg, sums LJ-SR + Coul-SR at each frame, and
+    returns the time-averaged total interaction energy in kJ/mol.
+
+    Parameters
+    ----------
+    edr_file   : path to the .edr file (e.g. 'rerun.edr')
+    groups     : newline-separated term names to pass to gmx energy stdin,
+                 ending with a '0' to terminate selection
+    output_xvg : path for the output .xvg file
+    """
+    cmd = [
+        "gmx_mpi", "energy",
+        "-f", edr_file,
+        "-o", output_xvg,
+    ]
+    result = subprocess.run(
+        cmd,
+        input=groups,
+        stdout=subprocess.PIPE,
+        stderr=subprocess.STDOUT,
+        text=True,
+    )
+    if result.returncode != 0:
+        logger.error(f"gmx_mpi energy failed:\n{result.stdout}")
+        raise RuntimeError(f"gmx_mpi energy failed for groups: {groups!r}")
+
+    # Parse the xvg: columns are [time, LJ-SR, Coul-SR]
+    _, data = _read_xvg(output_xvg)
+    if data.size == 0:
+        raise RuntimeError(f"No data found in {output_xvg}")
+
+    # Sum LJ-SR and Coul-SR for each frame, then average over time
+    total_per_frame = data.sum(axis=1)
+    mean_energy = float(total_per_frame.mean())
+    logger.info(f"Mean interaction energy from {output_xvg}: {mean_energy:.3f} kJ/mol")
+    return mean_energy
+
+
+# =============================================================================
+# =============================================================================
+#
+#                            Evo-MD external methods
+#
+# =============================================================================
+# =============================================================================
+
+def constructor_method(sequence) -> None:
+    """
+    EvoMD constructor: build the dimer starting configuration.
+    Writes system.pdb, system.top, and system.ndx in the current directory.
+    """
+    seq = str(sequence)
+    logger.info(f"constructor_method called for sequence: {seq}")
+    try:
+        build_dimer_system(
+            sequence=seq,
+            separation=DIMER_SEPARATION,
+            water_tolerance=WATER_REMOVAL_TOLERANCE,
+            output_name='system',
+        )
+    except Exception as e:
+        logger.error(f"constructor_method failed: {e}")
+        raise
 
 
 def calculator_method(sequence) -> None:
@@ -923,73 +1000,6 @@ def calculator_check(sequence) -> bool:
     if all_ok:
         logger.info("calculator_check: all steps completed successfully.")
     return all_ok
-
-
-def _read_xvg(xvg_file: str) -> tuple:
-    """
-    Parse a GROMACS .xvg file and return (time_array, data_array).
-
-    *data_array* has shape (n_frames, n_columns) where columns correspond
-    to the data columns in the file (excluding the time column).
-    Lines starting with '#' or '@' are skipped.
-    """
-    times = []
-    data  = []
-    with open(xvg_file, 'r') as fh:
-        for line in fh:
-            line = line.strip()
-            if not line or line[0] in ('#', '@'):
-                continue
-            cols = line.split()
-            times.append(float(cols[0]))
-            data.append([float(v) for v in cols[1:]])
-    return np.array(times), np.array(data)
-
-
-def _extract_energy(edr_file: str, groups: str, output_xvg: str) -> float:
-    """
-    Call 'gmx_mpi energy' to extract LJ-SR and Coul-SR for the given
-    interaction *groups* string (passed via stdin, e.g. 'LJ-SR:Pep1-Pep2
-Coul-SR:Pep1-Pep2
-0
-').
-
-    Reads the resulting .xvg, sums LJ-SR + Coul-SR at each frame, and
-    returns the time-averaged total interaction energy in kJ/mol.
-
-    Parameters
-    ----------
-    edr_file   : path to the .edr file (e.g. 'rerun.edr')
-    groups     : newline-separated term names to pass to gmx energy stdin,
-                 ending with a '0' to terminate selection
-    output_xvg : path for the output .xvg file
-    """
-    cmd = [
-        "gmx_mpi", "energy",
-        "-f", edr_file,
-        "-o", output_xvg,
-    ]
-    result = subprocess.run(
-        cmd,
-        input=groups,
-        stdout=subprocess.PIPE,
-        stderr=subprocess.STDOUT,
-        text=True,
-    )
-    if result.returncode != 0:
-        logger.error(f"gmx_mpi energy failed:\n{result.stdout}")
-        raise RuntimeError(f"gmx_mpi energy failed for groups: {groups!r}")
-
-    # Parse the xvg: columns are [time, LJ-SR, Coul-SR]
-    _, data = _read_xvg(output_xvg)
-    if data.size == 0:
-        raise RuntimeError(f"No data found in {output_xvg}")
-
-    # Sum LJ-SR and Coul-SR for each frame, then average over time
-    total_per_frame = data.sum(axis=1)
-    mean_energy = float(total_per_frame.mean())
-    logger.info(f"Mean interaction energy from {output_xvg}: {mean_energy:.3f} kJ/mol")
-    return mean_energy
 
 
 def analyzer_method(sequence) -> float:
