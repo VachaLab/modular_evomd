@@ -1,0 +1,19 @@
+# Minimal example instructions for evo-md / evomd.create_evolver().
+# For this example, the four external methods are defined in the
+# same python script (test_hm.py).
+
+# General configuration
+optimize: maximize
+sleep_time: 0
+max_check_cycle: 30
+max_generations: 50
+
+# Population
+population: 32
+peptide_len: 18
+populate_method: faces
+parents_ratio: 0.25
+also_mutate_probability: 0.2
+
+# External methods
+calculator: test_hm

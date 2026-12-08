@@ -88,7 +88,7 @@ class Instructor:
     populate_method = Instruction(
         (str, list),
         ['swap'],
-        choices={'hybrids', 'group_mutation', 'hydrophobic_mutation', 'swap', 'faces', 'pattern', 'flanks'},
+        choices={'hybrids', 'Hybrid', 'group_mutation', 'hydrophobic_mutation', 'swap', 'Swap', 'faces', 'FacesMix', 'pattern', 'flanks'},
         choice_list=True, normalize=lambda v: [v] if isinstance(v, str) else list(v),)
     # generation method(s) used to produce children. May be a single name or a
     # list. 'pattern' must be used alone; 'flanks' wraps an inner method (see
@@ -111,7 +111,7 @@ class Instructor:
     # --- work with flanks ----------------------------------------------------
     n_flank = Instruction(str, None)  # fixed N-terminal fragment locked by the 'flanks' method
     c_flank = Instruction(str, None)  # fixed C-terminal fragment locked by the 'flanks' method
-    flank_inner = Instruction(str, 'swap', choices={'hybrids', 'group_mutation', 'hydrophobic_mutation', 'swap'})  # inner method applied to the core between flanks
+    flank_inner = Instruction(str, 'swap', choices={'hybrids', 'Hybrid', 'group_mutation', 'hydrophobic_mutation', 'swap', 'Swap'})  # inner method applied to the core between flanks
 
     # --- choosing parents ----------------------------------------------------
     parents_ratio = Instruction(float, 0.3)        # fraction of the population kept as parents (0.3 = 30% parents, 70% discarded)
@@ -342,13 +342,13 @@ class Instructor:
         Returns:
             GenMethod | None: The constructed method, or None if unrecognized.
         """
-        if met == 'hybrids':
+        if met in ['hybrids', 'Hybrid']:
             from ..methods.hybrid import Hybrid
             return Hybrid()
-        if met == 'swap':
+        if met in ['swap', 'Swap']:
             from ..methods.swap import Swap
             return Swap()
-        if met == 'faces':
+        if met in ['faces', 'FacesMix']:
             from ..methods.faces_mix import FacesMix
             return FacesMix(slice_angle=self.face_slice_angle)
         if met == 'group_mutation':
