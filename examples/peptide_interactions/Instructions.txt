@@ -1,4 +1,11 @@
 To run any of the examples in this directory (minimize or mximize)
 first you have to install modular Evo-MD as described in the README.md.
 Other libraries are also needed:
--
+- pymol-open-source
+- vermouth
+
+The GMXLIB environment library must be defined with the path of the directory
+forcefiel included in this example. The particles definition are in the
+directory martini2.2/. The definition of the particles was taken directly from
+the martini force field initiative (https://cgmartini.nl/).
+
