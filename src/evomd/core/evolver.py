@@ -11,7 +11,7 @@ Working lists (sequences are unique objects, moved between lists, never duplicat
   - self.sequences: the population currently being (or about to be) simulated.
   - self.parent_sequences: the top-ranked fraction kept as the crossing pool
     for the next generation.
-  - self.discarded_sequences: the rest, retained to avoid regenerating them
+  - self.stored_sequences: the rest, retained to avoid regenerating them
     (and as an optional wider parent pool).
   - self.excluded_sequences / self.failed_sequences / self.to_include:
     forbidden peptides, sequences whose simulation failed, and externally
@@ -71,7 +71,7 @@ class Evolver:
         self.manager = Manager(self)  # Manager creates directories 
         self.name = self.instructor.evolver_name
         self.sequences = []
-        self.discarded_sequences = []  # to save discarded Sequences and avoid repetition
+        self.stored_sequences = []  # to save discarded Sequences and avoid repetition
         self.parent_sequences = []
         self.to_include = []   # this list will be used to insert new sequences in the next generation
         self.excluded_sequences = []
@@ -94,7 +94,7 @@ class Evolver:
     def __str__(self):
         """Return a formatted summary: counts per list plus a top-N table."""
         pep_len = self.instructor.peptide_len + 2
-        total_sequences = len(self.sequences) + len(self.discarded_sequences) + len(self.parent_sequences)
+        total_sequences = len(self.sequences) + len(self.stored_sequences) + len(self.parent_sequences)
         lines = ['===== EVOLVER CURRENT STATE =====\n']
 
         # Show optimization type
@@ -113,7 +113,7 @@ class Evolver:
         lines.append(f"{'Generations':<24}: {str(self.generations)}\n")
         lines.append(f"{'Current sequences':<24}: {len(self.sequences)}\n")
         lines.append(f"{'Parent sequences':<24}: {len(self.parent_sequences)}\n")
-        lines.append(f"{'Discarded sequences':<24}: {len(self.discarded_sequences)}\n")
+        lines.append(f"{'Discarded sequences':<24}: {len(self.stored_sequences)}\n")
         lines.append(f"{'Total sequences':<24}: {total_sequences}\n")
 
         # set columns: Top X Sequence  Gen  Fitness  Hm  Charge
@@ -124,7 +124,7 @@ class Evolver:
             hm_col = 'Hm'
         lines.append(f"\n{f'Top {self.instructor.top_list}':<24}  {'Sequence':<{pep_len}} {'Gen':<5} {'Fitness':<8} {hm_col:<8} {'Charge':<8}\n")
         
-        all_sequences = self.parent_sequences + self.discarded_sequences + self.sequences
+        all_sequences = self.parent_sequences + self.stored_sequences + self.sequences
         
         i = 0
         while i < self.instructor.top_list:
@@ -162,7 +162,7 @@ class Evolver:
         """
         with open('sequences_report.csv', 'w') as fo:
             fo.write('sequence,generation,fitness\n')
-            all_sequences = self.parent_sequences + self.discarded_sequences + self.sequences
+            all_sequences = self.parent_sequences + self.stored_sequences + self.sequences
             for seq in all_sequences:
                 fitness = seq.fitness
                 fo.write(f'{seq.sequence},{seq.generation},{fitness}\n')
@@ -193,7 +193,7 @@ class Evolver:
         import matplotlib.pyplot as plt
 
         # get all sequences with fitness
-        sequences_plot = self.parent_sequences + self.discarded_sequences
+        sequences_plot = self.parent_sequences + self.stored_sequences
         # get all the sequences
         avail_gens = list(set([k.generation for k in sequences_plot]))
 
@@ -295,7 +295,7 @@ class Evolver:
     
     def sequence_exists(self, seq):
         """Return True if `seq` is already present in any working list."""
-        all_lists = self.sequences + self.discarded_sequences + self.parent_sequences
+        all_lists = self.sequences + self.stored_sequences + self.parent_sequences
         if seq in all_lists:
             return True
         return False
@@ -352,11 +352,11 @@ class Evolver:
 
         # include discarded sequences to choose from a bigger pool
         if include_discarded:
-            population = population + self.discarded_sequences
+            population = population + self.stored_sequences
 
         # choose only from discarded sequences
         if only_discarded:
-            population = self.discarded_sequences
+            population = self.stored_sequences
         
         # choose from self.sequences 
         if only_current:
@@ -446,7 +446,7 @@ class Evolver:
         generated only up to (population - number_of_parents), and the parents
         are then promoted into self.sequences to complete the population.
         If include_parents is False, children fill the whole population and the
-        parents are moved to discarded_sequences at the end.
+        parents are moved to stored_sequences at the end.
 
         On the first call (not started), parents do not exist yet, so the
         population is filled entirely with from-scratch candidates. When
@@ -534,7 +534,7 @@ class Evolver:
             self.parent_sequences = []
         else:
             # parents are not simulated: discard them
-            self.discarded_sequences = self.parent_sequences + self.discarded_sequences
+            self.stored_sequences = self.parent_sequences + self.stored_sequences
             self.parent_sequences = []
 
     # methods to save and restore sequences ---------------------------------
@@ -603,7 +603,7 @@ class Evolver:
         # showing sequences
         logger.info(f'Evolver: {len(self.sequences)} in sequences list')
         logger.info(f'Evolver: {len(self.parent_sequences)} in parent sequences list')
-        logger.info(f'Evolver: {len(self.discarded_sequences)} in discarded sequences list')
+        logger.info(f'Evolver: {len(self.stored_sequences)} in discarded sequences list')
     
     def read_directories(self):
         """
@@ -650,7 +650,7 @@ class Evolver:
         # showing sequences
         logger.info(f'Evolver: {len(self.sequences)} in sequences list')
         logger.info(f'Evolver: {len(self.parent_sequences)} in parent sequences list')
-        logger.info(f'Evolver: {len(self.discarded_sequences)} in discarded sequences list')
+        logger.info(f'Evolver: {len(self.stored_sequences)} in discarded sequences list')
     
     def read_report(self, report_path: str):
         """
@@ -675,7 +675,7 @@ class Evolver:
         # start from clean lists
         self.sequences = []
         self.parent_sequences = []
-        self.discarded_sequences = []
+        self.stored_sequences = []
 
         loaded = 0
         max_gen = 0
@@ -738,7 +738,7 @@ class Evolver:
         self.started = True
         self.generations = max_gen
 
-        # distribute into sequences / parent_sequences / discarded_sequences
+        # distribute into sequences / parent_sequences / stored_sequences
         # and assign elite flags consistently with the rest of the code
         self.sort_sequences()
 
@@ -746,7 +746,7 @@ class Evolver:
                     f'current generation set to {self.generations}')
         logger.info(f'Evolver: {len(self.sequences)} in sequences list')
         logger.info(f'Evolver: {len(self.parent_sequences)} in parent sequences list')
-        logger.info(f'Evolver: {len(self.discarded_sequences)} in discarded sequences list')
+        logger.info(f'Evolver: {len(self.stored_sequences)} in discarded sequences list')
     
     def sequence_backup(self):
         """
@@ -759,7 +759,7 @@ class Evolver:
         from .utils import save_json
         import os
         logger.info('Evolver: Starting sequence back up . . .')
-        all_sequences = self.discarded_sequences + self.sequences + self.parent_sequences
+        all_sequences = self.stored_sequences + self.sequences + self.parent_sequences
         for seq in all_sequences:
             if not seq.has_directory:
                 logger.debug(f'Evolver: sequence_backup found a sequence without directory: {str(seq)} --> creating directory')
@@ -781,7 +781,7 @@ class Evolver:
         After sorting, the population is split purely by rank into two lists:
           - self.parent_sequences: the top `parents_ratio` fraction (candidates
             for the next generation's parents).
-          - self.discarded_sequences: the remainder.
+          - self.stored_sequences: the remainder.
         self.sequences is left empty here; populate() refills it.
 
         Per-sequence bookkeeping is also refreshed: current_index (rank), is_top
@@ -792,7 +792,7 @@ class Evolver:
         import math
         logger.info('Evolver: Sorting sequences')
         # work with all the sequences
-        all_sequences = self.sequences + self.discarded_sequences
+        all_sequences = self.sequences + self.stored_sequences
 
         # reset values
         for seq in all_sequences:
@@ -820,7 +820,7 @@ class Evolver:
         # restart lists
         self.sequences = []
         self.parent_sequences = []
-        self.discarded_sequences = []
+        self.stored_sequences = []
 
         for idx, seq in enumerate(all_sequences):
             seq.current_index = idx
@@ -839,11 +839,11 @@ class Evolver:
                 self.parent_sequences.append(seq)
                 seq.is_discarded = False
             else:
-                self.discarded_sequences.append(seq)
+                self.stored_sequences.append(seq)
         
         if self.verbose:
             print("Evolver: Sequences sorted")
-            print(f'Evolver.sort_sequences(): Number of sequences: sequences {len(self.sequences)} parent {len(self.parent_sequences)} discarded {len(self.discarded_sequences)}')
+            print(f'Evolver.sort_sequences(): Number of sequences: sequences {len(self.sequences)} parent {len(self.parent_sequences)} discarded {len(self.stored_sequences)}')
     
 
     def set_failed(self):
@@ -872,11 +872,11 @@ class Evolver:
         """
         seq = str(seq)
         existing_seq = None
-        # first, look in self.discarded_sequences
-        for old in self.discarded_sequences:
+        # first, look in self.stored_sequences
+        for old in self.stored_sequences:
             if str(old) == seq:
                 existing_seq = old  # get the old sequence object
-                self.discarded_sequences.remove(existing_seq)  # remove from the list
+                self.stored_sequences.remove(existing_seq)  # remove from the list
                 break  # stop looking for the sequence
         if not existing_seq:
             for old in self.parent_sequences:
@@ -914,7 +914,7 @@ class Evolver:
         logger.info('Evolver: Reverting to last completed generation')
 
         # gather every sequence currently held (objects are unique across lists)
-        all_sequences = self.sequences + self.parent_sequences + self.discarded_sequences
+        all_sequences = self.sequences + self.parent_sequences + self.stored_sequences
 
         # sequences with a valid (evaluated) fitness
         valid = [s for s in all_sequences
@@ -936,10 +936,10 @@ class Evolver:
         logger.info(f'Evolver: removing {removed} sequences from generations after {last_gen}')
 
         # put everything into a single working list; sort_sequences() reads
-        # self.sequences + self.discarded_sequences, so place them there
+        # self.sequences + self.stored_sequences, so place them there
         self.sequences = kept
         self.parent_sequences = []
-        self.discarded_sequences = []
+        self.stored_sequences = []
 
         # adjust the generation counter
         self.generations = last_gen
@@ -950,7 +950,7 @@ class Evolver:
         logger.info(f'Evolver: reverted to generation {self.generations}')
         logger.info(f'Evolver: {len(self.sequences)} in sequences list')
         logger.info(f'Evolver: {len(self.parent_sequences)} in parent sequences list')
-        logger.info(f'Evolver: {len(self.discarded_sequences)} in discarded sequences list')
+        logger.info(f'Evolver: {len(self.stored_sequences)} in discarded sequences list')
 
     # Iterate ----------------------------------------------------
     def is_valid_plan(self, plan):
@@ -1131,7 +1131,7 @@ class Evolver:
         # Criterion 2: target fitness reached, direction-aware.
         if self.instructor.target_fitness is not None:
             minimize = str(self.instructor.optimize).lower() == 'minimize'
-            all_seqs = self.sequences + self.parent_sequences + self.discarded_sequences
+            all_seqs = self.sequences + self.parent_sequences + self.stored_sequences
             fitnesses = [s.fitness for s in all_seqs if s.fitness is not None]
 
             if fitnesses:

@@ -293,7 +293,7 @@ def from_evoplk(args: argparse.Namespace) -> list:
         raise RuntimeError(f"Evolver not found: {evo_pre}")
     # Fall back to the default pickle in the working directory
     evo = utils.read_pkl(evo_pre)
-    sequences = evo.parent_sequences + evo.discarded_sequences + evo.sequences
+    sequences = evo.parent_sequences + evo.stored_sequences + evo.sequences
     if not args.ignore_fitness:
         sequences = [k for k in sequences if len(k.fitness_list)>0]
     return sequences

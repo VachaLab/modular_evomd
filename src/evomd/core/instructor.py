@@ -342,22 +342,22 @@ class Instructor:
         Returns:
             GenMethod | None: The constructed method, or None if unrecognized.
         """
-        if met in ['hybrids', 'Hybrid']:
+        if met.lower() in ['hybrids', 'hybrid']:
             from ..methods.hybrid import Hybrid
             return Hybrid()
-        if met in ['swap', 'Swap']:
+        if met.lower() == 'swap':
             from ..methods.swap import Swap
             return Swap()
-        if met in ['faces', 'FacesMix']:
+        if met.lower() in ['faces', 'facesmix']:
             from ..methods.faces_mix import FacesMix
             return FacesMix(slice_angle=self.face_slice_angle)
-        if met == 'group_mutation':
+        if met.lower() == 'group_mutation':
             from ..methods.directed_mutations import GroupMutation
             return GroupMutation()
-        if met == 'hydrophobic_mutation':
+        if met.lower() == 'hydrophobic_mutation':
             from ..methods.directed_mutations import HydrophobicityMutation
             return HydrophobicityMutation(h_scale=self.hydrofobic_scale)
-        if met == 'pattern':
+        if met.lower() == 'pattern':
             from ..methods.pattern import Pattern
             return Pattern(
                 pattern=self.pattern,

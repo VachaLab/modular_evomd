@@ -233,9 +233,9 @@ def main():
         total += i
 
         # discarded sequences
-        print('Evolver.discarded_sequences')
+        print('Evolver.stored_sequences')
         i = 0
-        for seq in evo.discarded_sequences:
+        for seq in evo.stored_sequences:
             print(f'{seq}')
             i += 1
         print(f'--> {i} sequences found\n')
